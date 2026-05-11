@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kids Bank Game</title>
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background:linear-gradient(135deg,#ffb6f9,#b6e3ff,#fff0a6); min-height:100vh; padding:20px; }
+        .container { max-width:1000px; margin:auto; }
+        .title { text-align:center; font-size:42px; margin-bottom:20px; color:#5b007a; text-shadow:2px 2px white; }
+        .login-box, .dashboard, .admin-panel, .card-section { background:white; padding:20px; border-radius:25px; box-shadow:0 10px 25px rgba(0,0,0,0.15); margin-bottom:20px; }
+        .subtitle { font-size:24px; margin-bottom:15px; color:#ff4fa3; border-bottom: 2px solid #eee; padding-bottom: 5px; }
+        input, select, button { width:100%; padding:12px; margin-top:10px; border:none; border-radius:15px; font-size:16px; }
+        input, select { background:#f1f1f1; }
+        button { background:#ff69b4; color:white; font-weight:bold; cursor:pointer; transition:0.3s; }
+        button:hover { transform:scale(1.02); background:#ff3f9d; }
+        
+        /* Profile Pic Styling */
+        .profile-area { text-align: center; margin-bottom: 15px; position: relative; }
+        .profile-pic { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 4px solid #ff69b4; cursor: pointer; background: #eee; }
+        
+        .balance-card { background:linear-gradient(135deg,#7c4dff,#ff4fa3); color:white; padding:25px; border-radius:25px; text-align:center; position: relative; overflow: hidden;}
+        .balance { font-size:48px; font-weight:bold; }
+
+        /* Fake Debit Card */
+        .fake-card { background: linear-gradient(45deg, #333, #000); color: gold; padding: 20px; border-radius: 15px; margin-top: 20px; text-transform: uppercase; letter-spacing: 2px; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        
+        .transaction { background:#f9f9f9; padding:12px; border-radius:12px; margin-top:10px; display:flex; justify-content:space-between; font-size: 14px; }
+        .logout { background:#555; margin-top:15px; }
+        .hidden { display:none; }
+        .kid-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:15px; margin-top:20px; }
+        .kid-card { background:#fff; padding:15px; border-radius:20px; text-align:center; box-shadow:0 5px 15px rgba(0,0,0,0.1); border: 1px solid #ffd1e8; }
+        
+        .qr-mock { width: 80px; height: 80px; margin: 10px auto; background: #eee; display: flex; align-items: center; justify-content: center; border: 2px solid #333; font-size: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1 class="title">🏦 Kids Bank Game 🏦</h1>
+
+    <div class="login-box" id="loginBox">
+        <h2 class="subtitle">Login</h2>
+        <select id="username">
+            <option value="">Choose account</option>
+            <option value="Adam">Adam</option>
+            <option value="Mhmd">Mhmd</option>
+            <option value="Jwd">Jwd</option>
+            <option value="Ali">Ali</option>
+            <option value="Jawad">Jawad</option>
+            <option value="Hsen">Hsen</option>
+            <option value="Hanady">Hanady</option>
+            <option value="Mr.Alireda">Mr.Alireda (Admin)</option>
+        </select>
+        <input type="password" id="password" placeholder="Enter PIN" />
+        <button onclick="login()">Login</button>
+    </div>
+
+    <div class="dashboard hidden" id="dashboard">
+        <div class="profile-area">
+            <img src="https://via.placeholder.com/100" id="userPic" class="profile-pic" onclick="document.getElementById('picUpload').click()">
+            <input type="file" id="picUpload" class="hidden" accept="image/*" onchange="uploadPic(event)">
+            <h2 id="welcome"></h2>
+        </div>
+
+        <div class="balance-card">
+            <h2>Balance</h2>
+            <div class="balance" id="balance">$0</div>
+        </div>
+
+        <div id="userActions" class="card-section" style="margin-top:20px;">
+            <h3 class="subtitle">💸 Send Money</h3>
+            <select id="transferTo"></select>
+            <input type="number" id="transferAmount" placeholder="Amount $">
+            <button onclick="transferMoney()">Send Transfer</button>
+        </div>
+
+        <div class="fake-card">
+            <div style="font-size: 12px;">KIDS DEBIT</div>
+            <div style="margin: 15px 0;" id="cardNum">**** **** **** 1234</div>
+            <div id="cardHolder">NAME</div>
+            <div class="qr-mock" id="qrCode">QR PAY</div>
+        </div>
+
+        <div class="transactions">
+            <h2 class="subtitle">Activity</h2>
+            <div id="transactionList"></div>
+        </div>
+
+        <button class="logout" onclick="logout()">Logout</button>
+    </div>
+
+    <div class="admin-panel hidden" id="adminPanel">
+        <h2 class="subtitle">👑 Control Center</h2>
+        <select id="selectedKid"></select>
+        <input type="number" id="amount" placeholder="Amount" />
+        <select id="actionType">
+            <option value="add">Give Money 💰</option>
+            <option value="remove">Take Money 😈</option>
+            <option value="tax">Tax 💸</option>
+            <option value="receive">Receive Transfer (Admin) 🏦</option>
+        </select>
+        <input type="text" id="reason" placeholder="Reason (e.g., Cleaned room)" />
+        <button onclick="applyAction()">Apply Action</button>
+
+        <div class="kid-grid" id="kidGrid"></div>
+    </div>
+</div>
+
+<script>
+// Load Data or Use Defaults
+let users = JSON.parse(localStorage.getItem('bankUsers')) || {
+    Adam:{pin:'2103',balance:100,transactions:['🎁 Welcome bonus +$100'], pic:''},
+    Mhmd:{pin:'2708',balance:100,transactions:['🎁 Welcome bonus +$100'], pic:''},
+    Jwd:{pin:'1006',balance:100,transactions:['🎁 Welcome bonus +$100'], pic:''},
+    Ali:{pin:'2506',balance:100,transactions:['🎁 Welcome bonus +$100'], pic:''},
+    Jawad:{pin:'3007',balance:100,transactions:['🎁 Welcome bonus +$100'], pic:''},
+    Hsen:{pin:'1105',balance:100,transactions:['🎁 Welcome bonus +$100'], pic:''},
+    Hanady:{pin:'3690',balance:100,transactions:['🎁 Welcome bonus +$100'], pic:''},
+    'Mr.Alireda':{pin:'1987',admin:true, pic:''}
+};
+
+let currentUser = null;
+
+// Sound Effects
+const soundIn = new Audio('https://assets.mixkit.co/active_storage/sfx/2014/2014-preview.mp3');
+const soundOut = new Audio('https://assets.mixkit.co/active_storage/sfx/1003/1003-preview.mp3');
+
+function saveData() {
+    localStorage.setItem('bankUsers', JSON.stringify(users));
+}
+
+function login(){
+    const username = document.getElementById('username').value;
+    const password = document.getElementById('password').value;
+
+    if(!users[username]) return alert('User not found!');
+    if(users[username].pin !== password) return alert('Wrong PIN!');
+
+    currentUser = username;
+    document.getElementById('loginBox').classList.add('hidden');
+    document.getElementById('dashboard').classList.remove('hidden');
+
+    checkDailyBonus();
+
+    if(users[currentUser].admin) showAdmin();
+    else showUser();
+}
+
+function checkDailyBonus() {
+    if(users[currentUser].admin) return;
+    const today = new Date().toDateString();
+    if(users[currentUser].lastDaily !== today) {
+        users[currentUser].balance += 20;
+        users[currentUser].transactions.push(`🌞 Daily Reward +$20`);
+        users[currentUser].lastDaily = today;
+        soundIn.play();
+        saveData();
+    }
+}
+
+function uploadPic(e) {
+    const reader = new FileReader();
+    reader.onload = function() {
+        users[currentUser].pic = reader.result;
+        document.getElementById('userPic').src = reader.result;
+        saveData();
+    };
+    reader.readAsDataURL(e.target.files[0]);
+}
+
+function showUser(){
+    const u = users[currentUser];
+    document.getElementById('welcome').innerText = 'Welcome ' + currentUser;
+    document.getElementById('balance').innerText = '$' + u.balance;
+    document.getElementById('cardHolder').innerText = currentUser;
+    document.getElementById('userPic').src = u.pic || 'https://via.placeholder.com/100';
+    
+    // Fill Transfer List
+    const transferSelect = document.getElementById('transferTo');
+    transferSelect.innerHTML = '<option value="">Send money to...</option>';
+    Object.keys(users).forEach(name => {
+        if(name !== currentUser) {
+            const opt = document.createElement('option');
+            opt.value = name; opt.textContent = name;
+            transferSelect.appendChild(opt);
+        }
+    });
+
+    const list = document.getElementById('transactionList');
+    list.innerHTML = '';
+    u.transactions.slice().reverse().forEach(t => {
+        list.innerHTML += `<div class="transaction"><span>${t}</span></div>`;
+    });
+}
+
+function transferMoney() {
+    const to = document.getElementById('transferTo').value;
+    const amount = Number(document.getElementById('transferAmount').value);
+
+    if(!to || amount <= 0) return alert('Check amount/recipient');
+    if(users[currentUser].balance < amount) return alert('Not enough money!');
+
+    users[currentUser].balance -= amount;
+    users[currentUser].transactions.push(`💸 Sent $${amount} to ${to}`);
+    
+    if(users[to].admin) {
+        alert('Money sent to Admin!');
+    } else {
+        users[to].balance += amount;
+        users[to].transactions.push(`💰 Received $${amount} from ${currentUser}`);
+    }
+
+    soundOut.play();
+    saveData();
+    showUser();
+    alert('Success!');
+}
+
+function showAdmin(){
+    document.getElementById('welcome').innerText = 'Admin Panel';
+    document.getElementById('balance').innerText = 'RESERVES';
+    document.getElementById('userActions').classList.add('hidden');
+    document.getElementById('adminPanel').classList.remove('hidden');
+
+    const selectedKid = document.getElementById('selectedKid');
+    selectedKid.innerHTML = '';
+    Object.keys(users).forEach(name=>{
+        if(!users[name].admin){
+            selectedKid.innerHTML += `<option value="${name}">${name}</option>`;
+        }
+    });
+    refreshKidCards();
+}
+
+function applyAction(){
+    const kid = document.getElementById('selectedKid').value;
+    const amount = Number(document.getElementById('amount').value);
+    const type = document.getElementById('actionType').value;
+    const reason = document.getElementById('reason').value || 'System update';
+
+    if(amount <= 0) return alert('Invalid amount');
+
+    if(type === 'add'){
+        users[kid].balance += amount;
+        users[kid].transactions.push(`💰 Reward +$${amount} | ${reason}`);
+        soundIn.play();
+    } else {
+        users[kid].balance -= amount;
+        users[kid].transactions.push(`${type === 'tax' ? '💸' : '😈'} -$${amount} | ${reason}`);
+        soundOut.play();
+    }
+
+    saveData();
+    refreshKidCards();
+    alert('Bank updated!');
+}
+
+function refreshKidCards(){
+    const grid = document.getElementById('kidGrid');
+    grid.innerHTML = '';
+    Object.keys(users).forEach(name=>{
+        if(!users[name].admin){
+            grid.innerHTML += `
+                <div class="kid-card">
+                    <img src="${users[name].pic || 'https://via.placeholder.com/50'}" style="width:40px;height:40px;border-radius:50%">
+                    <h3>${name}</h3>
+                    <div class="money">$${users[name].balance}</div>
+                    <small>${users[name].transactions[users[name].transactions.length-1]}</small>
+                </div>`;
+        }
+    });
+}
+
+function logout(){
+    currentUser = null;
+    location.reload(); // Simplest way to reset view
+}
+</script>
+</body>
+</html>
